@@ -1,0 +1,26 @@
+{
+  "daily_rows": 32335,
+  "hourly_rows": 589161,
+  "ml_rows": 28900,
+  "daily_columns": 102,
+  "ml_columns": 36,
+  "daily_duplicates": 0,
+  "hourly_duplicates": 0,
+  "close_reconciliation_failures": 0,
+  "hourly_incomplete_days": 19,
+  "daily_empty_rows_removed": 461,
+  "news_rows": 22324,
+  "news_assigned": 22324,
+  "news_after_window": 0,
+  "post_halt_bars": 13,
+  "gap_down_candidates": 60,
+  "feature_missing_cells": 0,
+  "checks_passed": true,
+  "limitations": [
+    "Dividends are unverified; gap flags are not dividend labels",
+    "Dictionary sentiment and NER require human validation and are excluded from baseline",
+    "RFSD, FRED and Urals have no verified historical vintages; EDA only",
+    "Current issuer sample; historical index membership is not reconstructed",
+    "Pattern features, horizon labels and purged date folds belong to stage 2.4"
+  ]
+}

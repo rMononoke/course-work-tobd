@@ -1,0 +1,92 @@
+[
+  {
+    "notebook": "2.3_Подготовка_очистка_и_слияние_данных.ipynb",
+    "code_cells": 14,
+    "errors": 0,
+    "execution_counts": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "elapsed_seconds": 20.317
+  },
+  {
+    "notebook": "2.6_Интерактивный_дашборд.ipynb",
+    "code_cells": 2,
+    "errors": 0,
+    "execution_counts": [
+      1,
+      2
+    ],
+    "elapsed_seconds": 1.745
+  },
+  {
+    "notebook": "2.2_Аналитический_портрет_данных.ipynb",
+    "code_cells": 10,
+    "errors": 0,
+    "execution_counts": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "elapsed_seconds": 20.547
+  },
+  {
+    "notebook": "2.4_Паттерны_и_модели.ipynb",
+    "code_cells": 11,
+    "errors": 0,
+    "execution_counts": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "elapsed_seconds": 180.918
+  },
+  {
+    "notebook": "2.5_Сравнение_производительности.ipynb",
+    "code_cells": 13,
+    "errors": 0,
+    "execution_counts": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "elapsed_seconds": 17.483
+  }
+]

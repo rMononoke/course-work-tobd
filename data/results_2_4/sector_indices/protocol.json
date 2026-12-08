@@ -1,0 +1,76 @@
+{
+  "seed": 42,
+  "n_trials": 60,
+  "features": [
+    "v1",
+    "v5",
+    "v20",
+    "bw",
+    "pct",
+    "bw_delta",
+    "squeeze",
+    "breakout_up",
+    "breakout_down",
+    "walk_up",
+    "walk_down",
+    "atr_pct",
+    "rsi",
+    "value_ratio",
+    "market_ret",
+    "rvi",
+    "rate",
+    "cny",
+    "usdrub",
+    "rgbi",
+    "brent_rub",
+    "gold",
+    "sector_MOEXOG",
+    "sector_MOEXFN",
+    "sector_MOEXIT",
+    "sector_MOEXCN",
+    "sector_MOEXMM",
+    "MOEXOG_bw_percentile",
+    "MOEXOG_pct",
+    "MOEXOG_ret5",
+    "MOEXFN_bw_percentile",
+    "MOEXFN_pct",
+    "MOEXFN_ret5",
+    "MOEXIT_bw_percentile",
+    "MOEXIT_pct",
+    "MOEXIT_ret5",
+    "MOEXCN_bw_percentile",
+    "MOEXCN_pct",
+    "MOEXCN_ret5",
+    "MOEXMM_bw_percentile",
+    "MOEXMM_pct",
+    "MOEXMM_ret5"
+  ],
+  "validation": [
+    [
+      "2025-04",
+      "2025-07"
+    ],
+    [
+      "2025-07",
+      "2025-10"
+    ],
+    [
+      "2025-10",
+      "2026-01"
+    ],
+    [
+      "2026-01",
+      "2026-11-27"
+    ]
+  ],
+  "best": {
+    "max_iter": 400,
+    "max_leaf_nodes": 8,
+    "min_samples_leaf": 84,
+    "learning_rate": 0.028980746024368315,
+    "l2_regularization": 7.407688996138994
+  },
+  "development_loss": 0.2552258500303419,
+  "study": "Optuna TPE, three time folds, QLIKE",
+  "source_sha256": "562c99577fd721792803de8edfbe74fbb093f5c4d1e92aa151665dc9f2521638"
+}

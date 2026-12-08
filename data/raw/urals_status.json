@@ -1,0 +1,15 @@
+{
+  "source": "OilPriceAPI",
+  "endpoint": "/v1/prices/historical",
+  "requested_from": "2023-11-27",
+  "requested_till": "2026-11-26",
+  "checked_at_utc": "2026-12-03T09:41:49.890135+00:00",
+  "ml_allowed": false,
+  "reason": "Historical publication vintages not established",
+  "status": "downloaded",
+  "rows": 813,
+  "pages": 2,
+  "first_date": "2023-11-27",
+  "last_date": "2026-11-26",
+  "coverage_calendar_fraction": 0.7418
+}

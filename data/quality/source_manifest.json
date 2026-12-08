@@ -1,0 +1,246 @@
+{
+  "files": [
+    {
+      "path": "RFSD/year=2023/part-0.parquet",
+      "bytes": 543814694,
+      "sha256": "25bd0b729b95f66a172507d7f5c235423779c2eed09efd992e11478f4d492beb",
+      "observed_at_utc": "2026-12-04T11:26:44.083943+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "RFSD/year=2024/part-0.parquet",
+      "bytes": 545012309,
+      "sha256": "c1537cab18e957d77511de7ab924d17836d21f85383183175fd4d1753634ccd9",
+      "observed_at_utc": "2026-12-04T11:26:44.513944+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "RFSD/year=2025/part-0.parquet",
+      "bytes": 533691331,
+      "sha256": "e26b5f7b1e3739c3c16ef80d9141d78e9020f77b4f642da43690db7dcc8de84a",
+      "observed_at_utc": "2026-12-04T11:26:44.991324+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/cbr_fx.parquet",
+      "bytes": 42241,
+      "sha256": "0367e2a01897c4ab821d4c1c9b445399f67d13739418517acfffc6b60658317e",
+      "observed_at_utc": "2026-12-04T11:26:44.991574+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/cbr_keyrate.parquet",
+      "bytes": 6287,
+      "sha256": "40e14082750a0c7f41be178c893650319d8a3c6a18786e346dcc97e0bb205175",
+      "observed_at_utc": "2026-12-04T11:26:44.991642+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/cbr_metals.parquet",
+      "bytes": 54632,
+      "sha256": "46f89b3e0c8f2f5b15df57aaae0b8878fe3112691c732c3bfd1ce15d74fecf38",
+      "observed_at_utc": "2026-12-04T11:26:44.991735+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/fred_commodities.parquet",
+      "bytes": 13383,
+      "sha256": "1e9de7b39b3a59afe546efd231c24fda6ebad5a1db1932883466cdda7507dba1",
+      "observed_at_utc": "2026-12-04T11:26:44.991805+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/imoex.parquet",
+      "bytes": 53451,
+      "sha256": "3577dc9734cfa269d6544211bf14b4837ad88dff17231c2dcc94d4f459c9617b",
+      "observed_at_utc": "2026-12-04T11:26:44.991889+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/moex_daily.parquet",
+      "bytes": 1318595,
+      "sha256": "2d3232c6d43be5e654343c790646e00af8f98ef27aab3ee2cb26a5769085294c",
+      "observed_at_utc": "2026-12-04T11:26:44.993450+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/moex_daily_45.parquet",
+      "bytes": 2598161,
+      "sha256": "de24cadc83d13b54d3c01ac12a149e920d15c20f0fea3bf4da0795387c3204b1",
+      "observed_at_utc": "2026-12-04T11:26:44.995989+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/moex_daily_45_ext.parquet",
+      "bytes": 2667476,
+      "sha256": "f8391d106797b94ba8dc45d69d0693b4d330a3b0d440dfbf23b18a3627c48f50",
+      "observed_at_utc": "2026-12-04T11:26:44.997889+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/moex_forts_br.parquet",
+      "bytes": 362100,
+      "sha256": "24485d23978da4224013078777e16ec212803948b9fc69a50fd3c193bab7d69f",
+      "observed_at_utc": "2026-12-04T11:26:44.998186+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/moex_forts_ng.parquet",
+      "bytes": 277503,
+      "sha256": "94236251eb4af6c12a8a72bf574fef3a9092ce07313667e52d1f4ec77fc77ee4",
+      "observed_at_utc": "2026-12-04T11:26:44.998416+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/moex_hourly.parquet",
+      "bytes": 8380936,
+      "sha256": "cb9a6ba01ebc666e7d05a00dc2a0cf44a65fbc4601b85f03587cb49625462fb5",
+      "observed_at_utc": "2026-12-04T11:26:45.005086+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/moex_hourly_45.parquet",
+      "bytes": 15777904,
+      "sha256": "5aabea521be78f62d3e4afdd70210be8378a0dedf867b192a998ae052aa4973c",
+      "observed_at_utc": "2026-12-04T11:26:45.016942+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/moex_hourly_45_ext.parquet",
+      "bytes": 16042320,
+      "sha256": "513b59661f589141d490658f98db4c14112ecb8e6d9efc034ca55baf48c3ddd9",
+      "observed_at_utc": "2026-12-04T11:26:45.027855+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/moex_metals.parquet",
+      "bytes": 99549,
+      "sha256": "ecc47530aeb9e583c4999eafe0634be15b4050582976d1d87e063a3a565dccbe",
+      "observed_at_utc": "2026-12-04T11:26:45.028024+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/moex_rgbi.parquet",
+      "bytes": 54486,
+      "sha256": "fe803ebcbb8dcde6122cec2cbcb327133aef2dbfa81655076a246010f6cb3448",
+      "observed_at_utc": "2026-12-04T11:26:45.028111+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/moex_rugold.parquet",
+      "bytes": 57442,
+      "sha256": "29e680f386f29d5ceef34ced5491c26e32f87d7f66f1862453081976ac9830b5",
+      "observed_at_utc": "2026-12-04T11:26:45.028198+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/moex_rusfar.parquet",
+      "bytes": 36117,
+      "sha256": "c31364cebb5f47344e4e2772139c9d95642a9cd37c49e862a40eea89018f3182",
+      "observed_at_utc": "2026-12-04T11:26:45.028270+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/moex_securities.parquet",
+      "bytes": 66469,
+      "sha256": "57f241ca95e1d9cecf8aefa9bea77f03cb978c3d73cc32de79dd2be5058a7d81",
+      "observed_at_utc": "2026-12-04T11:26:45.028365+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/news_finam.parquet",
+      "bytes": 19125,
+      "sha256": "cb5997d0a481d7a00ebfb3417afd0773e9cff4cf0e1cffc5c7285059d3857c76",
+      "observed_at_utc": "2026-12-04T11:26:45.028637+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/news_moex.parquet",
+      "bytes": 1228313,
+      "sha256": "c0bb5393cd6f18d694c32c0b7a3d8e3b33f75775e4df7fbd9a1bf3febe4bc124",
+      "observed_at_utc": "2026-12-04T11:26:45.029584+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/news_rbc.parquet",
+      "bytes": 13872,
+      "sha256": "9e2a13462f92a2e997b22235c97e831d3b6b48cd05172f781222d4e83cd5d310",
+      "observed_at_utc": "2026-12-04T11:26:45.029887+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/rvi.parquet",
+      "bytes": 36106,
+      "sha256": "93f065c21237e7904318ba3b626a515caeac7e40ae1ab366ce508e4abb2710b9",
+      "observed_at_utc": "2026-12-04T11:26:45.029972+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/sector_indices.parquet",
+      "bytes": 201028,
+      "sha256": "562c99577fd721792803de8edfbe74fbb093f5c4d1e92aa151665dc9f2521638",
+      "observed_at_utc": "2026-12-04T11:26:45.030175+00:00",
+      "downloaded_at_utc": null,
+      "provenance": "local_snapshot; original download time unavailable"
+    },
+    {
+      "path": "data/raw/urals_oilprice.parquet",
+      "bytes": 55461,
+      "sha256": "f1e11339d8911ef02433f8115b6ca92dc0416ad36c8b353f257d1f748a650d9e",
+      "observed_at_utc": "2026-12-04T11:26:45.030278+00:00",
+      "downloaded_at_utc": "2026-12-03T09:41:49.890135+00:00",
+      "provenance": "OilPriceAPI authenticated history"
+    }
+  ],
+  "oilprice": {
+    "source": "OilPriceAPI",
+    "endpoint": "/v1/prices/historical",
+    "requested_from": "2023-11-27",
+    "requested_till": "2026-11-26",
+    "checked_at_utc": "2026-12-03T09:41:49.890135+00:00",
+    "ml_allowed": false,
+    "reason": "Historical publication vintages not established",
+    "status": "downloaded",
+    "rows": 813,
+    "pages": 2,
+    "first_date": "2023-11-27",
+    "last_date": "2026-11-26",
+    "coverage_calendar_fraction": 0.7418,
+    "mode": "cache"
+  },
+  "timings_this_run_seconds": {
+    "Загрузка сырых данных (API/кэш)": 0.175
+  },
+  "mode": "cached snapshots unless explicitly refreshed",
+  "source_urls": {
+    "moex": "https://iss.moex.com/iss/",
+    "cbr": "https://www.cbr.ru/",
+    "fred": "https://fred.stlouisfed.org/graph/fredgraph.csv",
+    "rfsd": "https://huggingface.co/datasets/irlspbru/RFSD"
+  }
+}

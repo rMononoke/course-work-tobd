@@ -1,0 +1,41 @@
+{
+  "schema_version": 2,
+  "created_at_utc": "2026-12-03T11:16:30.170606+00:00",
+  "artifacts": [
+    {
+      "path": "data/processed/unified_daily.parquet",
+      "sha256": "866ad97cc868d115eb98a6b88798045d30dccf93672deb0d1972dd9e26d32ddd",
+      "bytes": 6316638
+    },
+    {
+      "path": "data/processed/ml_daily.parquet",
+      "sha256": "33e4e8b992f461e569047c205c93426344083aaf7b4cd6e8b1ed95bf0e37ff5a",
+      "bytes": 4126389
+    },
+    {
+      "path": "data/processed/moex_hourly.parquet",
+      "sha256": "c475af0991c29fc14fcb06ef67abed022124cae9bd574f87b6d50562b777af63",
+      "bytes": 26804310
+    },
+    {
+      "path": "data/processed/macro_context_eda.parquet",
+      "sha256": "1eb7fee5c75ed0fddcf1bf8ab4cb1c8aae8943dfd14261e81a2221802b24cc59",
+      "bytes": 165205
+    },
+    {
+      "path": "data/processed/rfsd_sector_annual.parquet",
+      "sha256": "6a6bc2abf0aff02a74fd84fd9fc555853ea0106fc3d88fdf0f850feb280c7768",
+      "bytes": 6842
+    },
+    {
+      "path": "data/processed/market_research.db",
+      "sha256": "3f3b94d57a23f802a8173afe9b54db0cdd3ff51359508134f42f917a16cf222b",
+      "bytes": 252264448
+    },
+    {
+      "path": "data/processed/feature_contract.json",
+      "sha256": "eae0d410d877653735d7072be668fa28301b9b29c0f7fbf96ca509925bee6701",
+      "bytes": 1880
+    }
+  ]
+}

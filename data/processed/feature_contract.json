@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "created_at_utc": "2026-12-03T11:16:30.170606+00:00",
+  "master": "data/processed/unified_daily.parquet",
+  "ml_input": "data/processed/ml_daily.parquet",
+  "key": [
+    "SECID",
+    "TRADEDATE"
+  ],
+  "decision": "23:59:59 Europe/Moscow, after full trading day t",
+  "execution": "next exchange session opening; never same-day close",
+  "baseline_feature_columns": [
+    "LOG_RETURN_1D",
+    "EXCESS_RET_VS_SECTOR",
+    "LOG_CLOSE_FFD",
+    "LOG_VALUE",
+    "OPEN_GAP_PCT",
+    "INTRADAY_RANGE_1D",
+    "PARKINSON_VOL_1D",
+    "GARMAN_KLASS_VOL_1D",
+    "HOURS_COUNT",
+    "INTRADAY_RET_STD",
+    "INTRADAY_HOURLY_HL_MEAN",
+    "FIRST_TRADED_HOUR_VALUE_SHARE",
+    "EVENING_VOL_SHARE",
+    "IMOEX_RET_1D",
+    "RVI_CLOSE",
+    "KEY_RATE_PCT_LAG1D",
+    "USD_RUB_LAG1D",
+    "CNY_RUB_LAG1D",
+    "RGBI_CLOSE_LAG1D",
+    "RUSFAR_PCT_LAG1D",
+    "CBR_GOLD_RUB_LAG1D",
+    "BR_FUT_SETTLE_LAG1D",
+    "NG_FUT_SETTLE_LAG1D",
+    "NEWS_COUNT_DAILY_LAG1"
+  ],
+  "categorical_features": [
+    "SECTOR_CODE"
+  ],
+  "context_columns_not_features": [
+    "SECID",
+    "TRADEDATE",
+    "DECISION_AT",
+    "SEGMENT_ID",
+    "CONTIGUOUS_BARS",
+    "OPEN",
+    "HIGH",
+    "LOW",
+    "CLOSE",
+    "IS_GAP_DOWN_SHOCK",
+    "DIVIDEND_STATUS"
+  ],
+  "rolling_group": [
+    "SECID",
+    "SEGMENT_ID"
+  ],
+  "validation": "split unique market dates; purge overlapping target intervals; fit transforms on train only",
+  "target": "not created; stage 2.4",
+  "limitations": [
+    "Dividends are unverified; gap flags are not dividend labels",
+    "Dictionary sentiment and NER require human validation and are excluded from baseline",
+    "RFSD, FRED and Urals have no verified historical vintages; EDA only",
+    "Current issuer sample; historical index membership is not reconstructed",
+    "Pattern features, horizon labels and purged date folds belong to stage 2.4"
+  ]
+}

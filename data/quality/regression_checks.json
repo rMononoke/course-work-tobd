@@ -1,0 +1,27 @@
+[
+  {
+    "check": "real_source_delta_replay_all_columns",
+    "passed": true,
+    "compared_daily_rows": 32335,
+    "compared_daily_columns": 102
+  },
+  {
+    "check": "future_truncation_invariance",
+    "passed": true,
+    "cutoff": "2025-11-14",
+    "compared_rows": 20597
+  },
+  {
+    "check": "ffd_independent_of_future_share_unit_scale",
+    "passed": true
+  },
+  {
+    "check": "market_lag_after_issuer_halt",
+    "passed": true
+  },
+  {
+    "check": "weekend_session_mapping",
+    "passed": true,
+    "hourly_rows": 59884
+  }
+]

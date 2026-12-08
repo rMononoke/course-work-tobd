@@ -1,0 +1,35 @@
+{
+  "updated_utc": "2026-12-04T09:48:25.055121+00:00",
+  "files": [
+    {
+      "year": 2023,
+      "status": "complete",
+      "http_status": 200,
+      "seconds": 90.69997216699994,
+      "bytes": 543814694,
+      "sha256_download": "25bd0b729b95f66a172507d7f5c235423779c2eed09efd992e11478f4d492beb",
+      "verify_seconds": 0.2530736659973627,
+      "matches_project_snapshot": true
+    },
+    {
+      "year": 2024,
+      "status": "complete",
+      "http_status": 200,
+      "seconds": 597.4852233749989,
+      "bytes": 545012309,
+      "sha256_download": "c1537cab18e957d77511de7ab924d17836d21f85383183175fd4d1753634ccd9",
+      "verify_seconds": 0.23318337499222253,
+      "matches_project_snapshot": true
+    },
+    {
+      "year": 2025,
+      "status": "complete",
+      "http_status": 200,
+      "seconds": 99.0717340419942,
+      "bytes": 533691331,
+      "sha256_download": "e26b5f7b1e3739c3c16ef80d9141d78e9020f77b4f642da43690db7dcc8de84a",
+      "verify_seconds": 0.2290871250006603,
+      "matches_project_snapshot": true
+    }
+  ]
+}
