@@ -1,0 +1,16 @@
+sector,method,dates,low_days,entries
+MOEXCN,bollinger,604,82,8
+MOEXCN,closing,604,114,10
+MOEXCN,yang_zhang,604,109,7
+MOEXFN,bollinger,604,65,8
+MOEXFN,closing,604,99,7
+MOEXFN,yang_zhang,604,106,6
+MOEXIT,bollinger,604,85,10
+MOEXIT,closing,604,81,11
+MOEXIT,yang_zhang,604,110,7
+MOEXMM,bollinger,604,60,7
+MOEXMM,closing,604,79,5
+MOEXMM,yang_zhang,604,89,8
+MOEXOG,bollinger,604,68,9
+MOEXOG,closing,604,66,3
+MOEXOG,yang_zhang,604,93,5

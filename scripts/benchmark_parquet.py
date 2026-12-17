@@ -9,7 +9,12 @@ OUT=ROOT/'data/results_2_5'; OUT.mkdir(parents=True,exist_ok=True)
 paths=[('Исходные снимки 2.2',p) for p in sorted((ROOT/'data/raw').glob('*.parquet'))]
 paths += [('RFSD',p) for p in sorted((ROOT/'RFSD').glob('year=*/part-0.parquet'))]
 paths += [('Витрины 2.3',p) for p in sorted((ROOT/'data/processed').glob('*.parquet'))]
-paths += [('Результаты 2.4',p) for p in sorted((ROOT/'data/results_2_4/sector_indices').rglob('*.parquet'))]
+study = ROOT/'data/results_2_4/sector_indices'
+current = [study/'sector_daily.parquet', study/'joint_states.parquet',
+           *sorted((study/'range_study').rglob('*.parquet')),
+           *sorted((study/'volatility_study').rglob('*.parquet'))]
+paths += [('Результаты 2.4', p) for p in current]
+paths += [('Предыдущие расчёты 2.4', p) for p in sorted(study.rglob('*.parquet')) if p not in current]
 rows=[]
 for group,p in paths:
  print('Чтение:',str(p.relative_to(ROOT)),flush=True)

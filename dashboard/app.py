@@ -1,213 +1,370 @@
-"""Интерактивное исследование отраслевых паттернов MOEX (этап 2.6)."""
+"""Интерактивное исследование волатильных паттернов Мосбиржи."""
+from itertools import combinations
 from pathlib import Path
 import sys
+
 import numpy as np
 import pandas as pd
-import streamlit as st
 import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
+import streamlit as st
 
-ROOT=Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from src.config import SECTOR_NAMES
+from src.research_models import loss
+from src.volatility_forecast import MODELS
+from src.volatility_patterns import METHODS
 
-D=ROOT/'data/results_2_4/sector_indices'
-B=ROOT/'data/results_2_5'
-COLORS={'MOEXOG':'#2b7286','MOEXFN':'#b8763b','MOEXIT':'#8151a0','MOEXCN':'#619c73','MOEXMM':'#bd5265'}
-st.set_page_config(page_title='Отрасли MOEX | Исследование',page_icon='📈',layout='wide')
-st.markdown('''<style>
-.block-container {max-width: 1500px; padding-top: 2rem;}
-.main-title {font-size: 2.1rem; font-weight: 720; line-height: 1.15; letter-spacing: -.03em;}
-.kicker {font-size: .76rem; letter-spacing: .12em; font-weight: 700; color:#2b7286; text-transform:uppercase;}
-.caption-box {background:#f2f6f7; border-left:3px solid #2b7286; padding:.8rem 1rem; border-radius:.2rem; color:#263b42;}
-</style>''',unsafe_allow_html=True)
+INDEX_NAMES = {**SECTOR_NAMES, 'MOEXIT': 'Информационно-коммуникационные технологии'}
+D = ROOT/'data/results_2_4/sector_indices'
+V = D/'volatility_study'
+B = ROOT/'data/results_2_5'
+COLORS = ['#245c78', '#b85737', '#37836c', '#77518c', '#ad8235']
+METHOD_COLORS = dict(zip(METHODS.values(), COLORS))
+MODEL_COLORS = dict(zip(MODELS.values(), COLORS))
+METHOD_OPTIONS = {label: key for key, label in METHODS.items()}
+OUTCOME_OPTIONS = {'Отношение дисперсий к контролю': 'log_ratio',
+                   'Переход к высокому риску': 'high_effect'}
 
-@st.cache_data(show_spinner='Загружаем результаты исследования…')
+st.set_page_config(page_title='Паттерны Мосбиржи', layout='wide')
+st.markdown("""<style>
+.block-container {max-width: 1440px; padding-top: 2rem;}
+</style>""", unsafe_allow_html=True)
+
+
+@st.cache_data(show_spinner='Загрузка результатов 2.4')
 def load_data():
-    p=pd.read_parquet(D/'sector_daily.parquet'); p.TRADEDATE=pd.to_datetime(p.TRADEDATE)
-    e=pd.read_csv(D/'squeeze_events.csv',parse_dates=['date','control_date'])
-    effects=pd.read_csv(D/'squeeze_inference.csv')
-    preds=pd.read_parquet(D/'predictions.parquet'); preds.TRADEDATE=pd.to_datetime(preds.TRADEDATE)
-    states=pd.read_parquet(D/'joint_states.parquet'); states.TRADEDATE=pd.to_datetime(states.TRADEDATE)
-    stocks=pd.read_parquet(D/'event_stocks.parquet'); stocks.TRADEDATE=pd.to_datetime(stocks.TRADEDATE)
-    comp=pd.read_csv(D/'model_comparisons.csv')
-    return p,e,effects,preds,states,stocks,comp
+    parquet = {
+        'panel': V/'index_daily.parquet', 'events': V/'matched_compressions.parquet',
+        'hourly': V/'stock_intraday.parquet', 'preds': V/'forecast/predictions.parquet',
+        'stocks': D/'range_study/eligible_stock_days.parquet',
+        'break_pairs': D/'range_study/matched_breakouts.parquet',
+        'states': D/'joint_states.parquet',
+    }
+    tables = {name: pd.read_parquet(path) for name, path in parquet.items()}
+    for name, path in {
+        'effects': V/'effects.csv', 'trend': D/'range_study/effects.csv',
+        'model_comp': V/'forecast/contrasts.csv',
+        'correlations': V/'return_persistence.csv', 'spells': V/'high_volatility_spells.csv',
+    }.items():
+        tables[name] = pd.read_csv(path)
+    tables['preds'] = tables['preds'].query("fold == '2026-01'").copy()
+    return tables
+
+
+def chart(fig, xlabel=None, ylabel=None, height=None):
+    fig.update_layout(
+        template='plotly_white', margin=dict(l=12, r=18, t=76, b=24),
+        font=dict(family='Arial', size=13), height=height or 410,
+        legend=dict(orientation='h', yanchor='bottom', y=1.02, x=0),
+    )
+    if xlabel:
+        fig.update_xaxes(title_text=xlabel)
+    if ylabel:
+        fig.update_yaxes(title_text=ylabel)
+    st.plotly_chart(fig, width='stretch')
+
+
+def effect_chart(frame, title, xlabel, group):
+    fig = go.Figure()
+    for label, rows in frame.groupby(group, sort=False):
+        fig.add_trace(go.Scatter(
+            x=rows['mean'], y=rows.sector.map(INDEX_NAMES), name=label, mode='markers',
+            marker=dict(size=10, color=METHOD_COLORS.get(label, '#245c78')),
+            error_x=dict(type='data', array=rows.high-rows['mean'], arrayminus=rows['mean']-rows.low,
+                         symmetric=False),
+            customdata=rows[['n','q_BY']].to_numpy(),
+            hovertemplate='%{y}<br>Оценка %{x:.3f}<br>Пар %{customdata[0]}<br>q BY %{customdata[1]:.3f}<extra>%{fullData.name}</extra>',
+        ))
+    fig.add_vline(x=0, line_dash='dash', line_color='#748080')
+    fig.update_layout(title=title)
+    chart(fig, xlabel=xlabel)
+
 
 try:
-    panel,events,effects,preds,states,stocks,model_comp=load_data()
-except (FileNotFoundError,ValueError) as err:
-    st.error(f'Не удалось загрузить результаты 2.4: {err}. Сначала выполните ноутбук 2.4 из корня проекта.')
+    tables = load_data()
+except (FileNotFoundError, ValueError) as err:
+    st.error(f'Для дашборда нужны актуальные результаты. Выполните ноутбук 2.4. {err}')
     st.stop()
 
+panel = tables['panel']
 with st.sidebar:
-    st.markdown('### Параметры исследования')
-    st.caption('Фильтры применяются к графикам, где это указано. Статистические интервалы рассчитаны заранее на всей доступной выборке.')
-    date_range=st.date_input('Период данных',value=(panel.TRADEDATE.min().date(),panel.TRADEDATE.max().date()),
-        min_value=panel.TRADEDATE.min().date(),max_value=panel.TRADEDATE.max().date(),format='DD.MM.YYYY')
-    choices=st.multiselect('Отрасли',options=list(SECTOR_NAMES),default=list(SECTOR_NAMES),format_func=lambda x:f'{SECTOR_NAMES[x]} · {x}')
-    st.divider()
-    st.caption('Источник: локальный снимок MOEX и результаты задания 2.4. Данные завершаются 26.11.2026.')
-    st.caption('Состояния и прогнозы — исследовательские оценки, не торговые рекомендации.')
-if len(date_range)!=2:
-    st.info('Выберите начало и конец периода.'); st.stop()
+    st.header('Фильтры')
+    date_range = st.date_input(
+        'Период данных', value=(panel.TRADEDATE.min().date(), panel.TRADEDATE.max().date()),
+        min_value=panel.TRADEDATE.min().date(), max_value=panel.TRADEDATE.max().date(), format='DD.MM.YYYY',
+    )
+    choices = st.multiselect('Отрасли', list(INDEX_NAMES), default=list(INDEX_NAMES),
+                             format_func=lambda code: f'{INDEX_NAMES[code]} · {code}', key='sectors')
+    st.caption('Даты меняют описательные графики. Интервалы показывают расчёт на полной выборке и сохраняют исходную поправку на множественные проверки.')
+
+if len(date_range) != 2:
+    st.info('Выберите начало и конец периода.')
+    st.stop()
 if not choices:
-    st.info('Выберите хотя бы одну отрасль.'); st.stop()
-start,end=map(pd.Timestamp,date_range)
-selected=panel[panel.SECID.isin(choices)&panel.TRADEDATE.between(start,end)].copy()
+    st.info('Выберите хотя бы одну отрасль.')
+    st.stop()
+
+start, end = map(pd.Timestamp, date_range)
+selected = panel.loc[panel.SECID.isin(choices) & panel.TRADEDATE.between(start, end)].copy()
 if selected.empty:
-    st.warning('В выбранном периоде нет наблюдений.'); st.stop()
+    st.warning('В выбранном периоде нет наблюдений.')
+    st.stop()
 
-def decorate(fig,ylabel=None):
-    fig.update_layout(template='plotly_white',margin=dict(l=12,r=20,t=55,b=20),
-        legend=dict(orientation='h',yanchor='bottom',y=1.02,x=0),hovermode='x unified',
-        font=dict(family='Arial',size=13),height=fig.layout.height or 450)
-    if ylabel: fig.update_yaxes(title_text=ylabel)
-    return fig
-
-def chart(fig): st.plotly_chart(fig,width="stretch")
-
-st.markdown('<div class="kicker">Курсовой проект · этап 2.6</div><div class="main-title">Паттерны и риск отраслей MOEX</div>',unsafe_allow_html=True)
-st.caption('Пять отраслевых индексов · дневные данные · сигналы после закрытия торгов')
-c1,c2,c3,c4=st.columns(4)
-c1.metric('Выбрано отраслей',len(choices))
-c2.metric('Торговых дат',selected.TRADEDATE.nunique())
-c3.metric('Начало периода',f'{selected.TRADEDATE.min():%d.%m.%Y}')
-c4.metric('Конец периода',f'{selected.TRADEDATE.max():%d.%m.%Y}')
-st.markdown('<div class="caption-box"><b>Исследовательский вопрос:</b> отличается ли изменение риска после сжатия полос Боллинджера от сопоставимых прошлых дней и различается ли эта связь между отраслями?</div>',unsafe_allow_html=True)
-tabs=st.tabs(['01  Динамика','02  Полосы и сигналы','03  Сжатие и риск','04  Прогноз волатильности','05  Совместные состояния','06  Акции и замеры'])
+st.title('Волатильные паттерны Мосбиржи')
+st.write('Сравните, как методы определяют затишье, где возникают всплески и какие акции движутся вместе с отраслевым индексом.')
+st.caption('Дневные данные индексов и часовые свечи акций из обновлённого задания 2.4.')
+c1, c2, c3 = st.columns(3)
+c1.metric('Выбрано отраслей', len(choices))
+c2.metric('Торговых дат', selected.TRADEDATE.nunique())
+c3.metric('Общих дат трёх детекторов', selected.loc[selected.common_ready, 'TRADEDATE'].nunique())
+tabs = st.tabs(['Динамика и детекторы', 'После затишья', 'Часовые всплески', 'Пробои и акции',
+               'Прогноз волатильности', 'Устойчивость и время'])
 
 with tabs[0]:
-    st.subheader('Как менялись отрасли')
-    st.write('Каждая линия приведена к 100 на первой доступной дате выбранного периода. Рост до 110 означает увеличение значения индекса на 10% относительно начала периода.')
-    v=selected.sort_values('TRADEDATE').copy()
-    v['normal']=v.CLOSE/v.groupby('SECID').CLOSE.transform('first')*100
-    v['отрасль']=v.SECID.map(SECTOR_NAMES)
-    fig=px.line(v,x='TRADEDATE',y='normal',color='отрасль',color_discrete_map={SECTOR_NAMES[sec]:COLORS[sec] for sec in choices},
-                custom_data=['SECID','CLOSE'],labels={'TRADEDATE':'Дата','normal':'Начало периода = 100','отрасль':'Отрасль'})
-    fig.update_traces(hovertemplate='%{customdata[0]}<br>%{x|%d.%m.%Y}<br>Индекс: %{customdata[1]:.2f} п.<br>К началу: %{y:.1f}<extra>%{fullData.name}</extra>')
-    fig.add_hline(y=100,line_dash='dash',line_color='#9caeb3')
-    chart(decorate(fig))
-    st.caption('Индексы приведены к единой шкале для сравнения динамики. Это не доходность портфеля с учётом дивидендов.')
-    heat=selected.pivot(index='SECID',columns='TRADEDATE',values='bw_percentile').reindex(choices)
-    fig=go.Figure(go.Heatmap(z=heat.values,x=heat.columns,y=[SECTOR_NAMES[x] for x in heat.index],zmin=0,zmax=1,
-        colorscale='Viridis',colorbar=dict(title='Процентиль'),hovertemplate='%{y}<br>%{x|%d.%m.%Y}<br>Процентиль: %{z:.2f}<extra></extra>'))
-    fig.update_layout(title='Ширина полос относительно собственной прошлой истории отрасли')
-    chart(decorate(fig)); st.caption('Низкое значение означает узкие полосы относительно предыдущих 120 сессий; пустые участки — недостаточно истории для расчёта.')
+    st.subheader('Как различались динамика индексов и сигналы затишья')
+    v = selected.sort_values('TRADEDATE').copy()
+    v['Отрасль'] = v.SECID.map(INDEX_NAMES)
+    v['Индекс'] = 100*v.CLOSE/v.groupby('SECID').CLOSE.transform('first')
+    fig = px.line(v, x='TRADEDATE', y='Индекс', color='Отрасль', custom_data=['SECID', 'CLOSE'],
+                  title='Динамика индексов на общей шкале')
+    fig.update_traces(hovertemplate='%{customdata[0]} · %{x|%d.%m.%Y}<br>Закрытие %{customdata[1]:.1f} п.<br>Индекс %{y:.1f}<extra></extra>')
+    fig.add_hline(y=100, line_dash='dash', line_color='#a0a9ad')
+    chart(fig, 'Дата', 'Начало выбранного периода = 100')
+
+    method_label = st.selectbox('Детектор для подробного просмотра', list(METHOD_OPTIONS), key='detector')
+    method = METHOD_OPTIONS[method_label]
+    sector = st.selectbox('Индекс для подробного просмотра', choices, key='detector_sector')
+    series = selected.loc[selected.SECID.eq(sector)].sort_values('TRADEDATE')
+    fig = go.Figure()
+    for column, label, color, dash in [(method,'Оценка',COLORS[0],'solid'),
+                                        (f'{method}_low_threshold','Нижний дециль',COLORS[2],'dash'),
+                                        (f'{method}_high_threshold','Верхний дециль',COLORS[1],'dash')]:
+        fig.add_trace(go.Scatter(x=series.TRADEDATE, y=100*series[column], name=label, line=dict(color=color, dash=dash)))
+    events = series.loc[series[f'{method}_entry'] & series.common_ready]
+    fig.add_trace(go.Scatter(x=events.TRADEDATE, y=100*events[method], name='Вход в затишье',
+                             mode='markers', marker=dict(color=COLORS[2], size=7)))
+    fig.update_layout(title=f'{sector} · {method_label}')
+    chart(fig, 'Дата', 'Ширина к средней цене, %' if method == 'bollinger' else 'Дневная волатильность, %')
+    st.caption('Децили рассчитаны по прошлым 120 сессиям. Маркеры показаны на датах, общих для всех детекторов.')
+
+    comparable = selected.loc[selected.common_ready]
+    if comparable.empty:
+        st.info('В выбранном периоде нет дат, пригодных для сравнения всех детекторов.')
+    else:
+        grouped = comparable.groupby('SECID')
+        frequency = grouped[[f'{m}_low' for m in METHODS]].mean().astype(float)*100
+        frequency.columns = list(METHODS.values())
+        frequency = frequency.rename_axis('Индекс').reset_index().melt(
+            id_vars='Индекс', var_name='Метод', value_name='Дней затишья на 100 сессий')
+        frequency['Торговых дат'] = frequency['Индекс'].map(grouped.size())
+        chart(px.bar(frequency, x='Индекс', y='Дней затишья на 100 сессий', color='Метод',
+                     barmode='group', hover_data=['Торговых дат'], color_discrete_map=METHOD_COLORS,
+                     title='Частота затишья на общих датах'))
+        scores = {}
+        for a, b in combinations(METHODS, 2):
+            left, right = comparable[f'{a}_low'], comparable[f'{b}_low']
+            union = (left | right).groupby(comparable.SECID).sum()
+            scores[f'{METHODS[a]} / {METHODS[b]}'] = (
+                100*(left & right).groupby(comparable.SECID).sum()/union.where(union.gt(0))
+            )
+        overlap = pd.DataFrame(scores).astype(float).round(1)
+        fig = px.imshow(overlap, text_auto='.1f', zmin=0, zmax=100, color_continuous_scale='Blues',
+                        aspect='auto', labels={'x':'Пара методов','y':'Индекс','color':'Доля, %'},
+                        title='Совпадение дат затишья между методами')
+        fig.update_xaxes(tickangle=15)
+        chart(fig)
+        st.caption('В знаменателе даты, когда хотя бы один из двух методов показал затишье.')
 
 with tabs[1]:
-    st.subheader('Полосы Боллинджера и обнаруженные события')
-    focus=st.selectbox('Отрасль для подробного просмотра',choices,format_func=lambda x:f'{SECTOR_NAMES[x]} · {x}')
-    g=selected[selected.SECID.eq(focus)].sort_values('TRADEDATE')
-    st.write('Линия — значение индекса в пунктах, средняя — SMA за 20 сессий, границы — два стандартных отклонения от неё. Маркеры обозначают момент, когда условие стало известно после закрытия дня.')
-    fig=make_subplots(rows=2,cols=1,shared_xaxes=True,vertical_spacing=.08,row_heights=[.7,.3])
-    for col,name,color in [('bb_upper','Верхняя полоса','#a1b5c5'),('bb_lower','Нижняя полоса','#a1b5c5'),('bb_mid','Средняя за 20 сессий','#df8b42'),('CLOSE','Закрытие индекса','#214f76')]:
-        fig.add_trace(go.Scatter(x=g.TRADEDATE,y=g[col],name=name,line=dict(color=color,width=2 if col=='CLOSE' else 1.2)),row=1,col=1)
-    for col,name,symbol,color in [('squeeze_entry','Начало сжатия','circle','#da693d'),('breakout_up','Пробой вверх','triangle-up','#26936f'),('breakout_down','Пробой вниз','triangle-down','#984fa3')]:
-        sub=g[g[col].eq(True)]; fig.add_trace(go.Scatter(x=sub.TRADEDATE,y=sub.CLOSE,mode='markers',name=name,marker=dict(symbol=symbol,size=9,color=color)),row=1,col=1)
-    fig.add_trace(go.Scatter(x=g.TRADEDATE,y=g.bw_percentile*100,name='Процентиль ширины',line=dict(color='#476f89')),row=2,col=1)
-    fig.add_hline(y=10,line_dash='dash',line_color='#da693d',row=2,col=1)
-    fig.update_yaxes(title_text='Пункты индекса',row=1,col=1); fig.update_yaxes(title_text='Процентиль, %',range=[0,100],row=2,col=1)
-    fig.update_layout(title=f'{SECTOR_NAMES[focus]} · {focus}',height=680)
-    chart(decorate(fig)); st.caption('Сжатие: ширина в нижних 10% собственной истории за предыдущие 120 сессий. Пробой: переход закрытия за полосу. Порог — исследовательское правило, не гарантия движения.')
-    ready=selected[selected.bw_percentile.notna()]
-    counts=ready.groupby('SECID').agg(сжатия=('squeeze_entry','sum'),пробои_вверх=('breakout_up','sum'),пробои_вниз=('breakout_down','sum')).reset_index()
-    counts['Отрасль']=counts.SECID.map(SECTOR_NAMES)
-    long=counts.melt(id_vars=['Отрасль'],value_vars=['сжатия','пробои_вверх','пробои_вниз'],var_name='Событие',value_name='Дней')
-    long['Событие']=long['Событие'].map({'сжатия':'Начало сжатия','пробои_вверх':'Пробой вверх','пробои_вниз':'Пробой вниз'})
-    fig=px.bar(long,x='Отрасль',y='Дней',color='Событие',barmode='group',title='Число сигналов по выбранным отраслям и датам',color_discrete_sequence=['#d97940','#369573','#a65a91'])
-    chart(decorate(fig)); st.caption('Учитываются дни после прогрева процентиля; типы сигналов могут совпадать. Неравная длина доступных периодов влияет на число событий.')
+    st.subheader('Что происходило после затишья')
+    outcome_label = st.selectbox('Показатель результата', list(OUTCOME_OPTIONS))
+    outcome = OUTCOME_OPTIONS[outcome_label]
+    horizon = st.selectbox('Горизонт, торговых сессий', [5, 10, 20], index=1)
+    block = max(20, 2*horizon)
+    effects = tables['effects']
+    primary = effects.loc[effects.sector.isin(choices) & effects.outcome.eq(outcome) &
+                          effects.horizon.eq(horizon) & effects.block.eq(block)].copy()
+    primary['Метод'] = primary.method.map(METHODS)
+    effect_chart(primary, f'Эффект относительно контрольных дней · {horizon} сессий, вся история',
+                 'Логарифм отношения дисперсий' if outcome == 'log_ratio' else 'Разность частот, п.п.', 'Метод')
+    st.caption('Точка — оценка, отрезок — 95%-й интервал. Основной горизонт — 10 сессий. q указан для основных оценок.')
+    events = tables['events']
+    visible = events.loc[events.sector.isin(choices) & events.date.between(start, end)].copy()
+    if visible.empty:
+        st.info('В выбранном периоде нет сопоставленных эпизодов затишья.')
+    else:
+        visible['Метод'] = visible.method.map(METHODS)
+        field = f'{outcome}{horizon}'
+        fig = px.strip(visible, x='sector', y=field, color='Метод', stripmode='overlay',
+                       color_discrete_map=METHOD_COLORS,
+                       hover_data={'date':'|%d.%m.%Y','control_date':'|%d.%m.%Y','distance':':.2f'},
+                       labels={'sector':'Индекс',field:'Разность относительно контроля'},
+                       title=f'Отдельные пары событий в выбранный период · {len(visible)}')
+        fig.add_hline(y=0, line_dash='dash', line_color='#748080')
+        chart(fig)
 
 with tabs[2]:
-    st.subheader('Что происходило с риском после сжатия')
-    st.write('Для каждого события подобран более ранний день того же индекса с близкими показателями риска, RVI и доходности. Точка — разность изменений лог-дисперсии; отрезок — 95%-й интервал. Ноль означает отсутствие измеренной разности.')
-    st.info('Статистические интервалы и q-значения ниже относятся ко всей истории 2023–2026 годов и не пересчитываются фильтром дат. Фильтр отрасли действует. Точки и число событий под графиком учитывают выбранные даты.')
-    f=effects[effects.sector.isin(choices)].copy(); f['Отрасль']=f.sector.map(SECTOR_NAMES); f=f.sort_values('mean')
-    fig=go.Figure(go.Scatter(x=f['mean'],y=f['Отрасль'],mode='markers',marker=dict(size=11,color='#2b7286'),
-        error_x=dict(type='data',array=f.high-f['mean'],arrayminus=f['mean']-f.low,symmetric=False),
-        customdata=np.column_stack([f.n,f.q_BH]),hovertemplate='%{y}<br>Эффект: %{x:.3f}<br>Пар: %{customdata[0]}<br>q: %{customdata[1]:.3f}<extra></extra>'))
-    fig.add_vline(x=0,line_dash='dash',line_color='#9eabb0'); fig.update_layout(title='Сопоставление после сжатия и контрольных дней · вся история',xaxis_title='Разность лог-изменений дисперсии')
-    chart(decorate(fig,'Отрасль')); st.caption('Финансовый сектор имеет только 7 пар; интервалы и множественные сравнения не доказывают причинность. Ни одна из десяти прямых межотраслевых разностей не прошла q < 0,05.')
-    ev=events[events.sector.isin(choices)&events.date.between(start,end)].copy()
-    if ev.empty: st.info('В выбранном периоде нет сопоставленных событий.')
+    st.subheader('Разрывы открытия и внутрисессионные всплески')
+    h = tables['hourly']
+    window = h.loc[h.SECTOR_CODE.isin(choices) & h.TRADEDATE.between(start, end)]
+    summary = window.dropna(subset=['opening_spike','intraday_spike']).copy()
+    if summary.empty:
+        st.info('В выбранном периоде нет дней с пригодной историей для обеих мер всплесков.')
     else:
-        ev['Отрасль']=ev.sector.map(SECTOR_NAMES)
-        fig=px.strip(ev,x='Отрасль',y='effect',color='Отрасль',hover_data={'date':'|%d.%m.%Y','control_date':'|%d.%m.%Y','distance':':.2f'},title=f'Отдельные сопоставленные эпизоды в выбранном периоде · {len(ev)} пар')
-        fig.add_hline(y=0,line_dash='dash',line_color='#9eabb0'); chart(decorate(fig,'Разность лог-изменений дисперсии'))
-        st.caption('Каждая точка — одна пара дней; события могут быть зависимы по датам. По отдельным точкам нельзя делать вывод о значимости эффекта.')
+        summary['Только открытие'] = summary.opening_spike & ~summary.intraday_spike
+        summary['Только внутри дня'] = summary.intraday_spike & ~summary.opening_spike
+        summary['Оба сигнала'] = summary.opening_spike & summary.intraday_spike
+        kinds = ['Только открытие', 'Только внутри дня', 'Оба сигнала']
+        daily = summary.groupby('SECTOR_CODE')
+        frequencies = (100*daily[kinds].mean()).astype(float).reset_index().melt(
+            id_vars='SECTOR_CODE', var_name='Тип', value_name='Частота')
+        frequencies['Дней акций'] = frequencies.SECTOR_CODE.map(daily.size())
+        chart(px.bar(frequencies, x='SECTOR_CODE', y='Частота', color='Тип', hover_data=['Дней акций'],
+                     color_discrete_sequence=COLORS, title='Типы всплесков по отраслям'),
+              'Группа акций', 'На 100 пригодных дней акции')
+        downside = summary.loc[summary.intraday_spike].groupby('SECTOR_CODE').down_share.agg(['mean','count'])
+        if not downside.empty:
+            downside = downside.reset_index()
+            downside['Доля падений, %'] = downside['mean']*100
+            fig = px.bar(downside, x='SECTOR_CODE', y='Доля падений, %', hover_data={'count':True},
+                         title='Какая доля внутрисессионной дисперсии пришлась на падения')
+            fig.add_hline(y=50, line_dash='dash', line_color='#748080')
+            fig.update_yaxes(range=[0, 100])
+            chart(fig, 'Группа акций')
+    available = sorted(window.loc[window.eligible, 'SECID'].unique())
+    if available:
+        stock = st.selectbox('Акция для графика часовой волатильности', available,
+                             index=available.index('SBER') if 'SBER' in available else 0)
+        g = window.loc[window.SECID.eq(stock)].sort_values('TRADEDATE')
+        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=.1)
+        for field, flag, label, color in [('opening_var','opening_spike','Разрыв открытия',COLORS[1]),
+                                          ('intraday_var','intraday_spike','Колебания 10:00–18:00',COLORS[0])]:
+            fig.add_trace(go.Scatter(x=g.TRADEDATE, y=100*np.sqrt(g[field]), name=label, line=dict(color=color)), row=1,col=1)
+            spikes = g.loc[g[flag].eq(True)]
+            fig.add_trace(go.Scatter(x=spikes.TRADEDATE, y=100*np.sqrt(spikes[field]), name=f'Всплеск · {label}',
+                                     mode='markers', marker=dict(color=color, size=6)), row=1,col=1)
+        fig.add_trace(go.Scatter(x=g.TRADEDATE, y=100*g.down_share, name='Доля падений',
+                                 line=dict(color=COLORS[3])), row=2,col=1)
+        fig.add_hline(y=50, line_dash='dash', line_color='#748080', row=2,col=1)
+        fig.update_yaxes(title_text='Корень дисперсии, %', row=1,col=1)
+        fig.update_yaxes(title_text='Доля падений, %', range=[0,100], row=2,col=1)
+        fig.update_layout(title=f'{stock} · дневные оценки по часовым свечам')
+        chart(fig, height=570)
+    st.caption('Для внутрисессионной оценки нужны восемь полных баров с 10:00 до 18:00 МСК. Всплеск — превышение собственного исторического верхнего дециля.')
+
+break_pairs, trend, stocks = tables['break_pairs'], tables['trend'], tables['stocks']
 
 with tabs[3]:
-    st.subheader('Насколько хорошо прогнозируется будущая волатильность')
-    st.write('Модели оценивают средний квадрат дневной доходности за следующие 10 сессий. QLIKE — ошибка прогноза дисперсии: меньше означает лучше. Одинаковые индексы и даты используются для всех методов.')
-    st.warning('2026 год уже анализировался при разработке. Это ретроспективная проверка, а не независимый нетронутый тест.')
-    pr=preds[preds.SECID.isin(choices)&preds.TRADEDATE.between(start,end)].copy()
-    if pr.empty: st.info('Нет прогнозов в выбранном периоде. Прогнозы доступны только для проверочных дат 2026 года.')
+    st.subheader('Продолжение тренда и участие акций')
+    st.caption('Сигнал возникает после закрытия за максимумом или минимумом предыдущих 20 закрытий. Точки показывают разность с более ранними сопоставимыми датами. Интервалы рассчитаны по всем датам выбранных отраслей.')
+    for outcome, label in [('effect10', 'Движение в сторону пробоя за 10 сессий, п.п.'),
+                           ('breadth_effect', 'Доля акций с однонаправленным пробоем, п.п.')]:
+        group = trend.loc[trend.outcome.eq(outcome) & trend.block.eq(20) & trend.sector.isin(choices)]
+        fig = go.Figure(go.Scatter(
+            x=group['mean'], y=group.sector.map(INDEX_NAMES), mode='markers',
+            error_x=dict(type='data', array=group.high-group['mean'], arrayminus=group['mean']-group.low, symmetric=False),
+            customdata=group[['n','q_BY']].to_numpy(),
+            hovertemplate='%{y}<br>Разность: %{x:.2f} п.п.<br>Пар: %{customdata[0]}<br>q BY: %{customdata[1]:.3f}<extra></extra>',
+        ))
+        fig.add_vline(x=0, line_dash='dash', line_color='#9caeb3')
+        fig.update_layout(xaxis_title=label)
+        chart(fig, height=330)
+    view = break_pairs.loc[break_pairs.sector.isin(choices) & break_pairs.date.between(start, end)]
+    if view.empty:
+        st.info('В выбранном периоде нет сопоставленных пробоев диапазона.')
     else:
-        def qloss(actual,forecast):
-            ratio=np.maximum(actual,1e-14)/np.maximum(forecast,1e-14)
-            return ratio-np.log(ratio)-1
-        labels={'optuna':'Бустинг + Optuna','har':'Линейный ориентир','v20':'Прошлый риск'}
-        rows=[]
-        for sec,g in pr.groupby('SECID'):
-            for col,name in labels.items(): rows.append({'Отрасль':SECTOR_NAMES[sec],'Модель':name,'QLIKE':qloss(g.future_var10,g[col]).mean(),'Прогнозов':len(g)})
-        met=pd.DataFrame(rows)
-        fig=px.bar(met,x='Отрасль',y='QLIKE',color='Модель',barmode='group',hover_data=['Прогнозов'],title='Сравнение ошибок по отраслям · выбранные проверочные даты',color_discrete_sequence=['#2b7286','#d28544','#9caeb3'])
-        chart(decorate(fig,'QLIKE: меньше — лучше')); st.caption('Различия столбцов — описательные. Значимость общей разности проверялась на всей проверочной выборке.')
-        which=st.selectbox('Отрасль для графика прогноза',sorted(pr.SECID.unique()),format_func=lambda x:f'{SECTOR_NAMES[x]} · {x}')
-        g=pr[pr.SECID.eq(which)].sort_values('TRADEDATE')
-        fig=go.Figure()
-        for col,name,color in [('future_var10','Фактический последующий риск','#183d60'),('optuna','Прогноз бустинга','#d0793c'),('har','Линейный прогноз','#548f6c')]:
-            fig.add_trace(go.Scatter(x=g.TRADEDATE,y=np.sqrt(g[col])*100,name=name,line=dict(color=color)))
-        fig.update_layout(title=f'{SECTOR_NAMES[which]}: прогноз на дату и известный позднее исход')
-        chart(decorate(fig,'Корень дисперсии, % за день'))
-        st.caption('По оси времени — дата прогноза. Фактическое значение становится известно только после следующих 10 сессий; показано для оценки модели задним числом.')
-        with st.expander('Статистическое сравнение ошибок на полной выборке 2026 года'):
-            st.write('Разность отрицательна, если бустинг ошибался меньше ориентира. Интервалы и q рассчитаны заранее для всех пяти отраслей и не меняются с фильтрами.')
-            st.dataframe(model_comp.rename(columns={'ориентир':'сравнение с','n':'прогнозов','dates':'дат','mean':'разность QLIKE','low':'нижняя граница','high':'верхняя граница','q_BH':'q BH'}),hide_index=True)
+        tags = {f'{r.sector} · {r.date:%d.%m.%Y} · {"вверх" if r.direction == 1 else "вниз"}': i
+                for i, r in view.sort_values('date', ascending=False).iterrows()}
+        selected_episode = st.selectbox('Эпизод для просмотра', list(tags))
+        row = view.loc[tags[selected_episode]]
+        history = panel.loc[panel.SECID.eq(row.sector)].sort_values('TRADEDATE')
+        i = history.TRADEDATE.to_list().index(row.date)
+        history = history.iloc[max(0, i-35):i+16]
+        fig = go.Figure()
+        for col, label in [('CLOSE', 'Закрытие'), ('range_upper', 'Прошлый максимум'),
+                           ('range_lower', 'Прошлый минимум')]:
+            fig.add_trace(go.Scatter(x=history.TRADEDATE, y=history[col], name=label))
+        fig.add_trace(go.Scatter(x=[row.date], y=[row.close], mode='markers', name='Пробой', marker=dict(size=10)))
+        chart(fig, 'Дата', 'Пункты индекса')
+        day = stocks.loc[stocks.TRADEDATE.eq(row.date) & stocks.SECTOR_CODE.eq(row.sector)].copy()
+        hit = 'range_up' if row.direction == 1 else 'range_down'
+        st.write(f'В выбранной группе {int(row.event_hits)} из {int(row.event_available)} доступных акций '
+                 f'пробили собственный диапазон в том же направлении. На контрольной дате '
+                 f'{row.control_date:%d.%m.%Y} — {int(row.control_hits)} из {int(row.control_available)}.')
+        st.dataframe(day[['ORIGINAL_SECID', 'CLOSE', hit]].sort_values(hit, ascending=False).rename(
+            columns={'ORIGINAL_SECID':'Тикер на дату', 'CLOSE':'Закрытие, руб.', hit:'Пробой в ту же сторону'}),
+            hide_index=True)
+
 
 with tabs[4]:
-    st.subheader('Совместные состояния пяти отраслей')
-    st.write('Кластеризация K-means обучена на прошлых данных и группирует рыночные даты по совместным признакам всех пяти отраслей. Группы не являются доказанными режимами или потоками капитала.')
-    st.info('Группы ниже относятся только к последнему разбиению, с 2026 года. Номера кластеров условны. Фильтр дат действует; построение состояний всегда учитывает все пять отраслей, а фильтр отраслей выбирает столбцы профиля.')
-    s=states[(states.fold=='2026-01') & states.TRADEDATE.between(start,end)]
-    if s.empty: st.info('Нет дат последнего разбиения в выбранном периоде.')
+    st.subheader('Прогноз дисперсии на следующие 10 сессий')
+    st.caption('У всех моделей одни и те же даты и индексы. Меньшая QLIKE соответствует меньшей ошибке. Проверка 2026 года ретроспективная.')
+    preds = tables['preds']
+    view = preds.loc[preds.SECID.isin(choices) & preds.TRADEDATE.between(start, end)]
+    if view.empty:
+        st.info('Нет прогнозов за выбранный период. Проверочная панель относится к 2026 году.')
     else:
-        fields=[f'{sec}_bw_percentile' for sec in choices]
-        summary=s.groupby('state')[fields].mean()
-        fig=go.Figure(go.Heatmap(z=summary.values,x=[SECTOR_NAMES[x] for x in choices],y=[f'Группа {x}' for x in summary.index],zmin=0,zmax=1,colorscale='Viridis',text=np.round(summary.values,2),texttemplate='%{text}',colorbar=dict(title='Процентиль')))
-        fig.update_layout(title=f'Средний процентиль ширины полос в группах · {len(s)} дат')
-        chart(decorate(fig)); st.caption('Ближе к 0 — полосы в среднем уже своей предшествующей истории; это описание группы на выбранных датах, а не прогноз.')
-        timeline=go.Figure(go.Scatter(x=s.TRADEDATE,y=s.state,mode='markers',marker=dict(color=s.state,colorscale='Viridis',size=7),hovertemplate='%{x|%d.%m.%Y}<br>Группа %{y}<extra></extra>'))
-        timeline.update_layout(title='Разметка состояний во времени',height=300); chart(decorate(timeline,'Номер группы'))
-        st.dataframe(s.groupby('state').size().rename('Торговых дат').reset_index().rename(columns={'state':'Группа'}),hide_index=True)
+        errors = pd.DataFrame({MODELS[m]: loss(view.future_var10, view[m]) for m in MODELS})
+        performance = errors.groupby(view.SECID).mean().reset_index().melt(
+            id_vars='SECID', var_name='Модель', value_name='QLIKE')
+        performance['Дат'] = performance.SECID.map(view.groupby('SECID').size())
+        chart(px.bar(performance, x='SECID', y='QLIKE', color='Модель', barmode='group',
+                     color_discrete_map=MODEL_COLORS, hover_data=['Дат'],
+                     title='Ошибка пяти моделей за выбранный период'), 'Индекс')
+        index = st.selectbox('Индекс для графика прогнозов', sorted(view.SECID.unique()))
+        available_models = st.multiselect('Линии прогноза', list(MODELS.values()),
+                                          default=[MODELS['bands'], MODELS['ohlc'], MODELS['garch']], key='forecast_models')
+        g = view.loc[view.SECID.eq(index)].sort_values('TRADEDATE')
+        fig = go.Figure()
+        for field,label,color in [('future_var10','Известный позднее исход','#647581'),
+                                  *((m,label,MODEL_COLORS[label]) for m,label in MODELS.items() if label in available_models)]:
+            fig.add_trace(go.Scatter(x=g.TRADEDATE,y=100*np.sqrt(g[field]), name=label,
+                                     line=dict(color=color, width=1.6)))
+        fig.update_layout(title=f'{index} · прогнозы и последующее наблюдение')
+        chart(fig, 'Дата прогноза', 'Корень дисперсии, % за день')
+    comp = tables['model_comp']
+    options = {f'{MODELS[a]} − {MODELS[b]}': (a, b) for a,b in comp[['new','old']].drop_duplicates().itertuples(index=False)}
+    pair = st.selectbox('Разность QLIKE на полной проверочной панели', list(options))
+    new, old = options[pair]
+    subset = comp.loc[comp.sector.isin(choices) & comp.new.eq(new) & comp.old.eq(old)].copy()
+    subset['Сравнение'] = pair
+    effect_chart(subset, 'Парные разности QLIKE · вся проверочная панель 2026', 'Разность QLIKE', 'Сравнение')
+    st.caption('Разность отрицательна, если первая модель ошибалась меньше второй. Фильтр дат действует на прогнозы и столбцы ошибок.')
 
 with tabs[5]:
-    st.subheader('Акции в даты отраслевых событий')
-    st.write('Доходность и оборот акций из выборки помогают рассмотреть выбранное событие. Исторические веса и состав индекса не восстановлены, поэтому вклад отдельных бумаг в изменение индекса не рассчитан.')
-    es=stocks[stocks.SECID_sector.isin(choices)&stocks.TRADEDATE.between(start,end)].copy()
-    if es.empty: st.info('В выбранном периоде нет событий с акциями.')
-    else:
-        sector_focus=st.selectbox('Отрасль события',sorted(es.SECID_sector.dropna().unique()),format_func=lambda x:f'{SECTOR_NAMES[x]} · {x}',key='stock_sector')
-        available=es[es.SECID_sector.eq(sector_focus)]
-        date=st.selectbox('Дата события',sorted(available.TRADEDATE.unique(),reverse=True),format_func=lambda x:pd.Timestamp(x).strftime('%d.%m.%Y'))
-        g=available[available.TRADEDATE.eq(date)].copy().sort_values('LOG_RETURN_1D',ascending=False)
-        g['Доходность, %']=g.LOG_RETURN_1D*100
-        fig=px.bar(g,x='SECID_stock',y='Доходность, %',color='Доходность, %',color_continuous_scale='RdBu',color_continuous_midpoint=0,
-                   hover_data={'SHORTNAME':True,'VALUE':':,.0f','SECID_stock':True},title=f'{SECTOR_NAMES[sector_focus]} · движение акций {pd.Timestamp(date):%d.%m.%Y}')
-        chart(decorate(fig,'Лог-доходность за день, %')); st.caption('Отсутствующие акции не интерпретируются как нулевая доходность. Оборот указан в рублях во всплывающей подсказке.')
-        st.dataframe(g[['SECID_stock','SHORTNAME','Доходность, %','VALUE']].rename(columns={'SECID_stock':'Тикер','SHORTNAME':'Компания','VALUE':'Оборот, руб.'}),hide_index=True)
-    st.divider(); st.subheader('Стоимость обработки данных')
-    bf=B/'benchmark_scaling.csv'
-    if bf.exists():
-        bench=pd.read_csv(bf); full=bench[bench.input_rows.eq(bench.input_rows.max())].copy()
-        full['Медиана, мс']=full.median_s*1000
-        stage={'read':'Чтение','rolling':'Подготовка','join_aggregate':'Слияние'}
-        full['Этап']=full.stage.map(stage)
-        fig=px.bar(full,x='method',y='Медиана, мс',color='method',facet_col='Этап',log_y=True,
-                   hover_data={'input_rows':True,'n':True},title='Медиана времени одинаковых операций · наибольшая выборка')
-        fig.update_layout(showlegend=False); chart(decorate(fig))
-        st.caption('Локальные данные, прогретый кэш ОС, логарифмическая шкала. Сетевые задержки в замерах отсутствуют; подробные условия — в ноутбуке 2.5.')
-    else: st.info('Для графика времени сначала выполните ноутбук 2.5.')
+    st.subheader('Устойчивость колебаний и стоимость расчётов')
+    corr = tables['correlations'].loc[lambda t: t.sector.isin(choices)]
+    fig = px.line(corr, x='lag', y='absolute', color='sector', markers=True,
+                  title='Автокорреляция абсолютных доходностей · вся история')
+    fig.add_hline(y=0, line_dash='dash', line_color='#748080')
+    chart(fig, 'Лаг, сессии', 'Автокорреляция')
+    spells = tables['spells'].loc[lambda t: t.sector.isin(choices)].copy()
+    spells['Метод'] = spells.method.map(METHODS)
+    chart(px.box(spells, x='sector', y='sessions', color='Метод', color_discrete_map=METHOD_COLORS,
+                 title='Завершённые эпизоды высокого риска · вся история'), 'Индекс', 'Длительность, сессии')
+    with st.expander('Совместные состояния K-means'):
+        states = tables['states'].query("fold == '2026-01'")
+        states = states.loc[states.TRADEDATE.between(start,end)]
+        if states.empty:
+            st.info('Нет состояний модели на выбранных датах.')
+        else:
+            fields = [f'{code}_bw_percentile' for code in choices]
+            state_summary = 100*states.groupby('state')[fields].mean()
+            state_summary.columns = choices
+            chart(px.imshow(state_summary.round(1), zmin=0, zmax=100, text_auto=True, aspect='auto',
+                            labels={'x':'Индекс','y':'Группа','color':'Процентиль'},
+                            title='Ширина полос в совместных состояниях'), height=320)
 
-st.divider()
-st.caption('Научные ограничения: небольшое число эпизодов сжатия; ретроспективно выбранные гипотезы; 2026 год ранее изучен; исторические веса акций не восстановлены; полная проверка времени публикации внешних факторов остаётся открытой.')
+    measured = B/'notebook_run_status.json'
+    if measured.is_file():
+        bench = pd.read_json(measured, dtype={'stage':str}).query("status == 'ok'")
+        if not bench.empty:
+            chart(px.bar(bench, x='stage', y='wall_seconds', text_auto='.2f',
+                         title='Полное выполнение ноутбуков на локальных снимках',
+                         hover_data=['cells','started_utc']), 'Ноутбук', 'Секунды')
+            st.caption('Включены запуск ядра, вычисления и построение графиков. Сетевой эксперимент и чтение Parquet показаны в ноутбуке 2.5.')

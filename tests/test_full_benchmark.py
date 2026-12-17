@@ -26,4 +26,20 @@ class FullBenchmarkTests(unittest.TestCase):
         self.assertEqual(set(record),{'group','method','seconds','http_status','bytes','exception'})
         self.assertGreater(record['seconds'],0)
 
+    def test_current_volatility_run_covers_all_five_models(self):
+        import pandas as pd
+        from src.volatility_forecast import MODELS
+        folder = ROOT/'data/results_2_5'
+        search = pd.read_csv(folder/'volatility_search_timings.csv')
+        fits = pd.read_csv(folder/'volatility_fit_timings.csv')
+        metrics = pd.read_csv(folder/'volatility_metrics.csv').query("sector == 'ALL'")
+        self.assertEqual(set(search.model), {'risk', 'bands', 'ohlc'})
+        self.assertTrue(search.trials.eq(60).all())
+        self.assertTrue(search.search_seconds.between(0, search.seconds, inclusive='right').all())
+        self.assertEqual(set(fits.model), set(MODELS))
+        self.assertTrue(fits.groupby('model').fold.nunique().eq(4).all())
+        self.assertTrue(fits.seconds.gt(0).all())
+        self.assertEqual(set(metrics.model), set(MODELS))
+        self.assertEqual(metrics.dates.nunique(), 1)
+
 if __name__=='__main__':unittest.main()
