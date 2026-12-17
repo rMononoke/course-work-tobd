@@ -19,7 +19,12 @@ LABELS={
         11:'Пробои диапазона и участие акций',
         13:'Optuna, HAR, GARCH, интервалы QLIKE и графики',
         15:'K-means и профили совместных состояний',
-        17:'Формирование вывода'},
+        17:'Режимы, проверка признаков и бустинг с трендом',
+        19:'Длительность и переходы режимов, графики',
+        21:'Углы выходов, участие акций и примеры',
+        23:'Интервалы, отрасли и графики моделей',
+        25:'Пять проверок различий между группами',
+        27:'Формирование вывода'},
 }
 with tempfile.TemporaryDirectory(prefix='coursework_benchmark_') as tmp:
  work=Path(tmp)/'project'; work.mkdir(); (work/'data').mkdir(); (work/'data/quality').mkdir();
@@ -62,7 +67,15 @@ with tempfile.TemporaryDirectory(prefix='coursework_benchmark_') as tmp:
     for name, output_name in [('search.csv','volatility_search_timings.csv'),
                               ('fit_timings.csv','volatility_fit_timings.csv'),
                               ('metrics.csv','volatility_metrics.csv')]:
-     shutil.copy2(forecast/name,OUT/output_name)
+     import pandas as pd
+     trends=forecast.parent/'trends'
+     if name=='metrics.csv':
+      extra=pd.read_csv(trends/'comparison.csv').rename(columns={'Индекс':'sector','trend':'qlike'})
+      extra['sector']=extra.sector.replace({'Все':'ALL'})
+      extra=extra[['sector','dates','qlike']].assign(model='trend')
+     else:
+      extra=pd.read_csv(trends/name)
+     pd.concat([pd.read_csv(forecast/name),extra],ignore_index=True).to_csv(OUT/output_name,index=False)
    reports.append({'stage':stage,'status':'ok','wall_seconds':elapsed,'code_cell_seconds':sum(r['seconds'] for r in rows),'cells':len(rows),'started_utc':started_utc,'finished_utc':datetime.now(timezone.utc).isoformat()})
    print('ГОТОВО',stage,round(elapsed,2),'секунд',flush=True)
   except Exception as e:

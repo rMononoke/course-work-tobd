@@ -12,11 +12,14 @@ class DashboardTests(unittest.TestCase):
         app_path = Path(__file__).resolve().parents[1]/'dashboard/app.py'
         app = AppTest.from_file(str(app_path), default_timeout=30).run()
         self.assertFalse(app.exception)
-        self.assertEqual(len(app.tabs), 6)
+        self.assertEqual(len(app.tabs), 8)
         self.assertGreaterEqual(len(app.get('plotly_chart')), 16)
         self.assertIn('Часовые всплески', [tab.label for tab in app.tabs])
         self.assertIn('GARCH(1,1)', app.multiselect(key='forecast_models').options)
 
+        self.assertIn('Бустинг · тренд и углы', app.multiselect(key='forecast_models').options)
+        app.selectbox(key='regime_filter').select('Флэт').run()
+        self.assertFalse(app.exception)
         app.selectbox(key='detector').select('Волатильность Yang–Zhang').run()
         self.assertFalse(app.exception)
         for label in ('Горизонт, торговых сессий',

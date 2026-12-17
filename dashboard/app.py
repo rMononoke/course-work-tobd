@@ -19,11 +19,13 @@ from src.research_models import loss
 from src.volatility_forecast import MODELS
 from src.volatility_patterns import METHODS
 
+from src.trend_study import signals, REG
+MODELS = {**MODELS, "trend":"Бустинг · тренд и углы"}
 INDEX_NAMES = {**SECTOR_NAMES, 'MOEXIT': 'Информационно-коммуникационные технологии'}
 D = ROOT/'data/results_2_4/sector_indices'
 V = D/'volatility_study'
 B = ROOT/'data/results_2_5'
-COLORS = ['#245c78', '#b85737', '#37836c', '#77518c', '#ad8235']
+COLORS = ['#245c78', '#b85737', '#37836c', '#77518c', '#ad8235','#bd4879']
 METHOD_COLORS = dict(zip(METHODS.values(), COLORS))
 MODEL_COLORS = dict(zip(MODELS.values(), COLORS))
 METHOD_OPTIONS = {label: key for key, label in METHODS.items()}
@@ -53,6 +55,15 @@ def load_data():
     }.items():
         tables[name] = pd.read_csv(path)
     tables['preds'] = tables['preds'].query("fold == '2026-01'").copy()
+    keys = ['SECID','TRADEDATE']
+    extra = pd.read_parquet(V/'trends/predictions.parquet')
+    tables['preds'] = tables['preds'].merge(extra[keys+['trend']],on=keys,how='left',validate='1:1')
+    if tables['preds'].trend.isna().any():
+        raise ValueError('Не все прогнозы имеют пару.')
+    compare = pd.read_csv(V/'trends/comparison.csv').rename(columns={'Индекс':'sector','q':'q_BY'})
+    tables['model_comp'] = pd.concat([compare.assign(new='trend',old='bands'),tables['model_comp']])
+    tables['cross'] = pd.read_parquet(V/'trends/events.parquet')
+    tables['daily'] = pd.concat([signals(g) for _,g in tables['panel'].groupby('SECID')])
     return tables
 
 
@@ -115,7 +126,7 @@ if selected.empty:
     st.warning('В выбранном периоде нет наблюдений.')
     st.stop()
 
-st.title('Волатильные паттерны Мосбиржи')
+st.title('Тренды и волатильность отраслей Мосбиржи')
 st.write('Сравните, как методы определяют затишье, где возникают всплески и какие акции движутся вместе с отраслевым индексом.')
 st.caption('Дневные данные индексов и часовые свечи акций из обновлённого задания 2.4.')
 c1, c2, c3 = st.columns(3)
@@ -123,7 +134,7 @@ c1.metric('Выбрано отраслей', len(choices))
 c2.metric('Торговых дат', selected.TRADEDATE.nunique())
 c3.metric('Общих дат трёх детекторов', selected.loc[selected.common_ready, 'TRADEDATE'].nunique())
 tabs = st.tabs(['Динамика и детекторы', 'После затишья', 'Часовые всплески', 'Пробои и акции',
-               'Прогноз волатильности', 'Устойчивость и время'])
+               'Прогноз волатильности', 'Устойчивость и время', 'Тренды', 'Углы и выходы'])
 
 with tabs[0]:
     st.subheader('Как различались динамика индексов и сигналы затишья')
@@ -315,10 +326,10 @@ with tabs[4]:
         performance['Дат'] = performance.SECID.map(view.groupby('SECID').size())
         chart(px.bar(performance, x='SECID', y='QLIKE', color='Модель', barmode='group',
                      color_discrete_map=MODEL_COLORS, hover_data=['Дат'],
-                     title='Ошибка пяти моделей за выбранный период'), 'Индекс')
+                     title='Ошибка шести моделей за выбранный период'), 'Индекс')
         index = st.selectbox('Индекс для графика прогнозов', sorted(view.SECID.unique()))
         available_models = st.multiselect('Линии прогноза', list(MODELS.values()),
-                                          default=[MODELS['bands'], MODELS['ohlc'], MODELS['garch']], key='forecast_models')
+                                          default=[MODELS['bands'], MODELS['trend'], MODELS['ohlc']], key='forecast_models')
         g = view.loc[view.SECID.eq(index)].sort_values('TRADEDATE')
         fig = go.Figure()
         for field,label,color in [('future_var10','Известный позднее исход','#647581'),
@@ -368,3 +379,95 @@ with tabs[5]:
                          title='Полное выполнение ноутбуков на локальных снимках',
                          hover_data=['cells','started_utc']), 'Ноутбук', 'Секунды')
             st.caption('Включены запуск ядра, вычисления и построение графиков. Сетевой эксперимент и чтение Parquet показаны в ноутбуке 2.5.')
+
+daily = tables['daily']
+days = daily[daily.SECID.isin(choices) & daily.TRADEDATE.between(start,end)]
+with tabs[6]:
+    st.subheader('Как долго сохранялось направление рынка?')
+    st.caption('Режим определён до начала сессии. ADX измеряет силу движения. Для роста или снижения нужны ADX ≥ 25 и согласие направления DI, средних за 20 и 50 дней и наклона SMA20. ADX < 20 означает флэт. Остальные оценки смешанные.')
+    valid = days.dropna(subset=['regime'])
+    if valid.empty:
+        st.info('Недостаточно предыстории для разметки тренда.')
+    else:
+        colors = dict(zip(REG,['#14785e','#c24a46','#386eb1','#ab9b88']))
+        freq = pd.crosstab(valid.SECID,valid.regime).reindex(columns=REG,fill_value=0)
+        pct = freq.div(freq.sum(axis=1),axis=0)*100
+        fig = go.Figure()
+        for name in REG:
+            fig.add_bar(y=pct.index,x=pct[name],name=name,orientation='h',marker_color=colors[name],
+                        customdata=freq[name],hovertemplate='%{y} · %{x:.1f}% · %{customdata} сессий')
+        fig.update_layout(barmode='stack',title='Доля режимов среди размеченных сессий')
+        chart(fig,'Доля, %','Индекс')
+        code=st.selectbox('Индекс для анализа тренда',sorted(valid.SECID.unique()))
+        g=days[days.SECID.eq(code)].sort_values('TRADEDATE')
+        fig=go.Figure()
+        for col,label in [('bb_mid','SMA20'),('sma50','SMA50')]:
+            fig.add_scatter(x=g.TRADEDATE,y=g[col],name=label,mode='lines')
+        for name,a in g.groupby('regime'):
+            fig.add_scatter(x=a.TRADEDATE,y=a.CLOSE,name=name,mode='markers',
+                            marker=dict(size=6,color=colors[name]))
+        fig.update_layout(title=f'{code} · цвет точки показывает режим до закрытия')
+        chart(fig,'Сессия','Индекс, пункты')
+        t=pd.crosstab(g.regime,g.regime.shift(-1),normalize='index')*100
+        if not t.empty:
+            chart(px.imshow(t.round(1),text_auto=True,zmin=0,zmax=100,aspect='auto',
+                            labels=dict(color='Доля, %'),title=f'{code} · переходы на следующую сессию'),
+                  'Следующий режим','Исходный режим')
+        else:
+            st.info('Для переходов нужны соседние размеченные даты.')
+
+with tabs[7]:
+    st.subheader('Что происходило после выхода за полосу Боллинджера?')
+    st.caption('Период ограничивает даты выхода. Предыстория и исходы могут выходить за выбранные границы. Включены события с полным горизонтом 20 сессий. Плюс означает движение в направлении выхода.')
+    e=tables['cross']
+    e=e[e.SECID.isin(choices)&e.TRADEDATE.between(start,end)]
+    a,b,c=st.columns(3)
+    r=a.selectbox('Тренд до выхода',['Все']+REG,key='regime_filter')
+    side=b.selectbox('Направление выхода',['Оба','Вверх','Вниз'])
+    h=c.selectbox('Сессий после выхода',[5,10,20],index=1)
+    if r!='Все':
+        e=e[e.regime.eq(r)]
+    if side!='Оба':
+        e=e[e.direction.eq(side)]
+    if e.empty:
+        st.info('Нет выходов при выбранных условиях.')
+    else:
+        y=f'r{h}'
+        a,b,c=st.columns(3)
+        a.metric('Выходов',len(e))
+        b.metric('Вернулись за 5 сессий',f'{e.back.mean():.1%}')
+        c.metric('Средняя направленная доходность',f'{e[y].mean():+.2f}%')
+        fig=px.scatter(e,x='angle',y=y,color='SECID',symbol='direction',
+                       hover_data=['TRADEDATE','regime','strength','share'],
+                       labels={'SECID':'Индекс','direction':'Выход','TRADEDATE':'Дата','regime':'Режим',
+                               'strength':'Глубина, ATR','share':'Участие, %','angle':'Угол, °',y:'Доходность, %'},
+                       title='Одна точка — один выход индекса')
+        fig.add_hline(y=0,line_dash='dot')
+        chart(fig,'Нормированный угол, °','Направленная лог-доходность, %')
+        stats=e.groupby(['SECID','degrees'],observed=True)[y].agg(['size','mean']).reset_index()
+        chart(px.bar(stats,x='SECID',y='mean',color='degrees',barmode='group',hover_data=['size'],
+                     labels={'degrees':'Угол','size':'Выходов','mean':'Среднее, %','SECID':'Индекс'},
+                     title='Среднее по углам · число наблюдений при наведении'),'Индекс','Доходность, %')
+        st.caption('Малые группы ненадёжны. Возврат в канал возможен при расширении самих полос. Эти графики описывают выборку и не проверяют значимость.')
+        e=e.sort_values(['TRADEDATE','SECID']).reset_index(drop=True)
+        tags=[f'{z.SECID} · {z.TRADEDATE:%d.%m.%Y} · {z.direction} · {z.angle:.1f}°' for z in e.itertuples()]
+        preferred=next((i for i,t in enumerate(tags) if t.startswith('MOEXMM · 12.01.2026')),0)
+        tag=st.selectbox('Эпизод для сравнения масштабов',tags,index=preferred,key='angle_event')
+        row=e.iloc[tags.index(tag)]
+        g=daily[daily.SECID.eq(row.SECID)].sort_values('TRADEDATE').reset_index(drop=True)
+        i=g.index[g.TRADEDATE.eq(row.TRADEDATE)][0]
+        g=g.iloc[i-6:i+7]
+        z='bb_upper' if row.side==1 else 'bb_lower'
+        lo,hi=g[['CLOSE',z]].min().min(),g[['CLOSE',z]].max().max()
+        fig=make_subplots(rows=1,cols=2,subplot_titles=['Крупный масштаб','Диапазон оси Y втрое шире'])
+        for col,k in [(1,.6),(2,1.8)]:
+            for field,label,color in [('CLOSE','Закрытие','#154e77'),(z,'Пересечённая граница','#c25824')]:
+                fig.add_trace(go.Scatter(x=g.index-i,y=g[field],name=label,legendgroup=field,
+                    showlegend=col==1,line_color=color,mode='lines+markers',text=g.TRADEDATE.dt.strftime('%d.%m.%Y'),
+                    hovertemplate='%{text} · %{y:.2f}'),row=1,col=col)
+            fig.add_vrect(x0=-1,x1=0,fillcolor='#4187ac',opacity=.15,line_width=0,row=1,col=col)
+            fig.update_yaxes(range=[(lo+hi)/2-k*(hi-lo),(lo+hi)/2+k*(hi-lo)],row=1,col=col)
+        chart(fig,'Сессии от выхода','Пункты индекса',440)
+        st.write(f'На обеих панелях угол равен {row.angle:.1f}°, глубина выхода — {row.strength:.2f} ATR. '
+                 'Выделен шаг от предыдущего закрытия к сигналу. В расчёте одна сессия по горизонтали соответствует одному предыдущему ATR по вертикали. Учитывается наклон самой границы.')
+        st.caption('ATR — сглаженный истинный диапазон за 14 сессий. Изменение масштаба влияет только на видимый угол.')
